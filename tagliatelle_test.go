@@ -208,6 +208,59 @@ func TestAnalyzer(t *testing.T) {
 				},
 			},
 		},
+		{
+			desc:     "check omitempty",
+			dir:      "omitempty",
+			patterns: []string{"example.com/fake/omitempty/..."},
+			cfg: tagliatelle.Config{
+				CheckOmitEmpty: true,
+			},
+		},
+		{
+			desc:     "check omitempty with rules and overrides",
+			dir:      "omitempty-combined",
+			patterns: []string{"example.com/fake/omitempty-combined/..."},
+			cfg: tagliatelle.Config{
+				Base: tagliatelle.Base{
+					Rules: map[string]string{
+						"json": "camel",
+					},
+					UseFieldName:  true,
+					IgnoredFields: []string{"IgnoredField"},
+				},
+				Overrides: []tagliatelle.Overrides{
+					{
+						Package: "b",
+						Base: tagliatelle.Base{
+							Rules: map[string]string{
+								"json": "upperSnake",
+							},
+							UseFieldName: true,
+						},
+					},
+					{
+						Package: "c",
+						Base: tagliatelle.Base{
+							Ignore: true,
+						},
+					},
+				},
+				CheckOmitEmpty: true,
+			},
+		},
+		{
+			desc:     "check omitempty disabled by default",
+			dir:      "omitempty-disabled",
+			patterns: []string{"example.com/fake/omitempty-disabled/..."},
+			cfg: tagliatelle.Config{
+				Base: tagliatelle.Base{
+					Rules: map[string]string{
+						"json": "camel",
+					},
+					UseFieldName: true,
+				},
+			},
+		},
 	}
 
 	t.Setenv("GOPROXY", "off")

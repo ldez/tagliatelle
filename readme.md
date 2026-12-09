@@ -315,3 +315,32 @@ linters:
         # Default: false
         use-field-name: true
 ```
+
+## Non-functional `omitempty` Detection
+
+In Go's `encoding/json`, the `,omitempty` struct tag option has no effect on non-pointer struct fields (unless handled by a custom marshaler).
+
+You can opt in to detecting these fields via `Config.CheckOmitEmpty` (disabled by default to remain backward-compatible with existing configurations):
+
+```go
+cfg := tagliatelle.Config{
+	CheckOmitEmpty: true,
+}
+
+analyzer := tagliatelle.New(cfg)
+```
+
+When enabled, `tagliatelle` reports `json` struct tags containing `,omitempty` on fields whose resolved type (after unaliasing) is a non-pointer `struct` that does not implement `encoding/json.Marshaler` or `encoding.TextMarshaler`:
+
+```go
+type Bar struct {
+	Value string `json:"value"`
+}
+
+type Foo struct {
+	Bad  Bar       `json:"bad,omitempty"`  // json(omitempty): has no effect on non-pointer struct
+	Good *Bar      `json:"good,omitempty"` // ok: pointer to struct
+	Time time.Time `json:"time,omitempty"` // ok: implements json.Marshaler / encoding.TextMarshaler
+	Zero Bar       `json:"zero,omitzero"`  // ok: uses omitzero instead of omitempty
+}
+```

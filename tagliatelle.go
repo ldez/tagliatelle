@@ -24,6 +24,9 @@ type Config struct {
 	Base
 
 	Overrides []Overrides
+
+	// CheckOmitEmpty enables detection of non-functional "omitempty" options on json struct tags.
+	CheckOmitEmpty bool
 }
 
 // Overrides applies configuration overrides by package.
@@ -55,7 +58,7 @@ func New(config Config) *analysis.Analyzer {
 		Name: "tagliatelle",
 		Doc:  "Checks the struct tags.",
 		Run: func(pass *analysis.Pass) (any, error) {
-			if len(config.Rules) == 0 && len(config.ExtendedRules) == 0 && len(config.Overrides) == 0 {
+			if len(config.Rules) == 0 && len(config.ExtendedRules) == 0 && len(config.Overrides) == 0 && !config.CheckOmitEmpty {
 				return nil, nil
 			}
 
@@ -86,6 +89,12 @@ func run(pass *analysis.Pass, config Config) (any, error) {
 		return nil, nil
 	}
 
+	var checker *omitEmptyChecker
+
+	if config.CheckOmitEmpty {
+		checker = newOmitEmptyChecker()
+	}
+
 	isp.Preorder(nodeFilter, func(n ast.Node) {
 		node, ok := n.(*ast.StructType)
 		if !ok {
@@ -93,14 +102,14 @@ func run(pass *analysis.Pass, config Config) (any, error) {
 		}
 
 		for _, field := range node.Fields.List {
-			analyze(pass, cfg, node, field)
+			analyze(pass, cfg, checker, node, field)
 		}
 	})
 
 	return nil, nil
 }
 
-func analyze(pass *analysis.Pass, config Base, n *ast.StructType, field *ast.Field) {
+func analyze(pass *analysis.Pass, config Base, checker *omitEmptyChecker, n *ast.StructType, field *ast.Field) {
 	if n.Fields == nil || n.Fields.NumFields() < 1 {
 		// skip empty structs
 		return
@@ -121,6 +130,10 @@ func analyze(pass *analysis.Pass, config Base, n *ast.StructType, field *ast.Fie
 
 	if slices.Contains(config.IgnoredFields, fieldName) {
 		return
+	}
+
+	if checker != nil {
+		checker.check(pass, field)
 	}
 
 	for key, extRule := range config.ExtendedRules {
@@ -219,6 +232,10 @@ func getTypeName(exp ast.Expr) (string, error) {
 		return getTypeName(typ.X)
 	case *ast.SelectorExpr:
 		return getTypeName(typ.Sel)
+	case *ast.IndexExpr:
+		return getTypeName(typ.X)
+	case *ast.IndexListExpr:
+		return getTypeName(typ.X)
 	default:
 		bytes, _ := json.Marshal(exp)
 		return "", fmt.Errorf("unexpected error: type %T: %s", typ, string(bytes))
